@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 
 class ZazenBellApp : Application() {
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: ZazenDatabase by lazy { ZazenDatabase.getInstance(this) }
     val preferencesRepository: PracticePreferencesRepository by lazy {

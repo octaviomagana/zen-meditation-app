@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -511,18 +513,19 @@ fun SanctuaryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 10.dp)
                         )
-                        val elapsedMins = (timer.elapsedMillis / 60_000L).toInt()
+                        val activeCueMinuteMark = computeActiveCueMinuteMark(
+                            phase = timer.phase,
+                            cues = cues,
+                            elapsedMillis = timer.elapsedMillis
+                        )
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(cues) { cue ->
                                 TimelineCueChip(
                                     cue = cue,
-                                    isActive = timer.phase == TimerPhase.MEDITATING &&
-                                        cue.type != TimelineCueType.END_TRIPLE &&
-                                        cue.minuteMark <= elapsedMins &&
-                                        (cues.firstOrNull { it.minuteMark > elapsedMins }?.minuteMark?.let { cue.minuteMark < it } ?: true),
-                                    isPassed = timer.phase == TimerPhase.MEDITATING && cue.minuteMark < elapsedMins
+                                    isActive = isTimelineCueActive(cue, activeCueMinuteMark),
+                                    isPassed = isTimelineCuePassed(cue, activeCueMinuteMark)
                                 )
                             }
                         }
@@ -585,6 +588,32 @@ fun SanctuaryScreen(
     }
 }
 
+internal fun computeActiveCueMinuteMark(
+    phase: TimerPhase,
+    cues: List<TimelineCue>,
+    elapsedMillis: Long
+): Int? {
+    if (phase != TimerPhase.MEDITATING) return null
+    val elapsedMins = (elapsedMillis / 60_000L).toInt()
+    return cues
+        .filter { it.type != TimelineCueType.END_TRIPLE && it.minuteMark <= elapsedMins }
+        .maxByOrNull { it.minuteMark }
+        ?.minuteMark
+}
+
+internal fun isTimelineCueActive(
+    cue: TimelineCue,
+    activeCueMinuteMark: Int?
+): Boolean = activeCueMinuteMark != null &&
+    cue.type != TimelineCueType.END_TRIPLE &&
+    cue.minuteMark == activeCueMinuteMark
+
+internal fun isTimelineCuePassed(
+    cue: TimelineCue,
+    activeCueMinuteMark: Int?
+): Boolean = activeCueMinuteMark != null &&
+    cue.minuteMark < activeCueMinuteMark
+
 @Composable
 private fun TimelineCueChip(
     cue: TimelineCue,
@@ -601,12 +630,20 @@ private fun TimelineCueChip(
     } else {
         MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     }
+    val chipState = when {
+        isActive -> "Active"
+        isPassed -> "Passed"
+        else -> "Upcoming"
+    }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier.widthIn(min = 112.dp, max = 180.dp)
+        modifier = Modifier
+            .widthIn(min = 112.dp, max = 180.dp)
+            .testTag("timeline_cue_chip_${cue.minuteMark}")
+            .semantics { stateDescription = chipState }
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(

@@ -7,11 +7,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.ZazenBellApp
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 class MeditationTimerService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var startJob: Job? = null
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -66,13 +69,18 @@ class MeditationTimerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                // Promote to foreground synchronously before async preset lookup so
+                // missing/slow presets cannot trigger ForegroundServiceDidNotStartInTimeException.
+                startForegroundCompat(buildNotification())
+
                 val presetId = intent.getLongExtra(EXTRA_PRESET_ID, -1L)
                 val quickMinutes = intent.getIntExtra(EXTRA_QUICK_MINUTES, 0)
                 val quickSettle = intent.getIntExtra(EXTRA_QUICK_SETTLE, 10)
                 val quickStartTone = BellTone.fromId(intent.getStringExtra(EXTRA_QUICK_START_BELL))
                 val quickEndTone = BellTone.fromId(intent.getStringExtra(EXTRA_QUICK_END_BELL))
 
-                serviceScope.launch {
+                startJob?.cancel()
+                startJob = serviceScope.launch {
                     val preset = if (presetId > 0L) {
                         app.repository.getPresetById(presetId)
                     } else if (quickMinutes > 0) {
@@ -130,7 +138,7 @@ class MeditationTimerService : Service() {
 
         lastTickRealtimeMs = SystemClock.elapsedRealtime()
         publishState(endBellStrike = 0)
-        startForeground(NOTIFICATION_ID, buildNotification())
+        startForegroundCompat(buildNotification())
         startTicker()
     }
 
@@ -198,7 +206,7 @@ class MeditationTimerService : Service() {
 
         if (!hasLoggedCurrentSession) {
             hasLoggedCurrentSession = true
-            serviceScope.launch(Dispatchers.IO) {
+            app.appScope.launch {
                 app.repository.logSession(
                     presetName = preset.name,
                     plannedMinutes = preset.totalMinutes,
@@ -241,6 +249,7 @@ class MeditationTimerService : Service() {
     }
 
     private fun stopSessionEarly() {
+        startJob?.cancel()
         tickerJob?.cancel()
         app.bellSynthesizer.stopAll()
 
@@ -248,7 +257,7 @@ class MeditationTimerService : Service() {
         val completedMins = (meditationElapsedMs / 60_000L).toInt()
         if (preset != null && !hasLoggedCurrentSession && completedMins >= 1) {
             hasLoggedCurrentSession = true
-            serviceScope.launch(Dispatchers.IO) {
+            app.appScope.launch {
                 app.repository.logSession(
                     presetName = preset.name,
                     plannedMinutes = preset.totalMinutes,
@@ -261,6 +270,7 @@ class MeditationTimerService : Service() {
     }
 
     private fun resetToIdle() {
+        startJob?.cancel()
         tickerJob?.cancel()
         app.bellSynthesizer.stopAll()
         phase = TimerPhase.IDLE
@@ -359,7 +369,7 @@ class MeditationTimerService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_bell)
             .setContentTitle(presetName)
             .setContentText(contentText)
             .setContentIntent(contentPendingIntent)
@@ -397,6 +407,20 @@ class MeditationTimerService : Service() {
         }
 
         return builder.build()
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            notification,
+            foregroundServiceType
+        )
     }
 
     private fun createNotificationChannel() {
@@ -440,6 +464,7 @@ class MeditationTimerService : Service() {
     }
 
     override fun onDestroy() {
+        startJob?.cancel()
         tickerJob?.cancel()
         releaseWakeLock()
         serviceScope.cancel()
@@ -448,7 +473,7 @@ class MeditationTimerService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "zazen_meditation_timer"
-        private const val NOTIFICATION_ID = 1008
+        internal const val NOTIFICATION_ID = 1008
 
         const val ACTION_START = "com.example.action.START_MEDITATION"
         const val ACTION_PAUSE = "com.example.action.PAUSE_MEDITATION"
