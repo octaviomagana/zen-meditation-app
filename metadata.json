@@ -1,0 +1,6 @@
+{
+  "name": "Zazen Bell",
+  "description": "Offline Zen meditation interval timer with custom Tibetan bell tones, triple end chime, breathing Buddha visual, and local practice log.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

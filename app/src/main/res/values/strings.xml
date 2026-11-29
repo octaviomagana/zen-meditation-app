@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Zazen Bell</string>
+    <string name="nav_sanctuary">Sanctuary</string>
+    <string name="nav_presets">Presets</string>
+    <string name="nav_journal">Journal</string>
+    <string name="cd_buddha_meditating">Buddha meditating peacefully in lotus posture</string>
+    <string name="cd_play_pause">Start or pause meditation</string>
+    <string name="cd_stop_session">End meditation early</string>
+    <string name="cd_preview_bell">Preview Tibetan bell sound</string>
+    <string name="cd_add_interval">Add meditation interval</string>
+    <string name="cd_remove_interval">Remove interval</string>
+    <string name="cd_move_up">Move interval earlier</string>
+    <string name="cd_move_down">Move interval later</string>
+    <string name="cd_edit_preset">Edit preset</string>
+    <string name="cd_delete_preset">Delete preset</string>
+    <string name="cd_settings">Practice preferences</string>
+    <string name="notif_channel_name">Meditation Timer</string>
+    <string name="notif_channel_desc">Ongoing timer and Tibetan bell alerts during meditation</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_stop">End</string>
+    <string name="label_settling_in">Settle into stillness</string>
+    <string name="label_completed_title">Session Complete</string>
+    <string name="label_completed_subtitle">May this stillness stay with you</string>
+    <string name="label_default_bells_only">Start &amp; End Bells Only</string>
+    <string name="label_custom_intervals">Custom Intervals</string>
+    <string name="error_empty_preset_name">Please enter a name for this meditation</string>
+    <string name="error_invalid_total_duration">Total duration must be at least 1 minute</string>
+    <string name="error_intervals_exceed_total">Interval durations exceed total meditation duration</string>
+</resources>
